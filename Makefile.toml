@@ -1,0 +1,257 @@
+[config]
+default_to_workspace = false
+
+[env]
+RUST_LOG = "app=debug,infra=debug"
+DATABASE_URL = "sqlite:./chatbot.db"
+SERVER_ADDR = "0.0.0.0:8080"
+
+# =============================================================================
+# Development
+# =============================================================================
+
+[tasks.dev]
+description = "Start development servers (backend + frontend)"
+dependencies = ["dev-backend", "dev-frontend"]
+
+[tasks.dev-backend]
+description = "Start backend development server"
+command = "cargo"
+args = ["run", "--package", "app"]
+
+[tasks.dev-frontend]
+description = "Start frontend development server"
+cwd = "./frontend"
+command = "yarn"
+args = ["dev"]
+
+# =============================================================================
+# Build
+# =============================================================================
+
+[tasks.build]
+description = "Build all (backend + frontend)"
+dependencies = ["build-backend", "build-frontend"]
+
+[tasks.build-backend]
+description = "Build backend (release)"
+command = "cargo"
+args = ["build", "--release"]
+
+[tasks.build-frontend]
+description = "Build frontend for production"
+cwd = "./frontend"
+command = "yarn"
+args = ["build"]
+
+[tasks.build-debug]
+description = "Build backend (debug)"
+command = "cargo"
+args = ["build"]
+
+# =============================================================================
+# Test
+# =============================================================================
+
+[tasks.test]
+description = "Run all tests"
+dependencies = ["test-backend"]
+
+[tasks.test-backend]
+description = "Run backend tests"
+command = "cargo"
+args = ["test"]
+
+[tasks.test-watch]
+description = "Run tests in watch mode"
+command = "cargo"
+args = ["watch", "-x", "test"]
+
+# =============================================================================
+# Code Quality
+# =============================================================================
+
+[tasks.check]
+description = "Check code without building"
+command = "cargo"
+args = ["check"]
+
+[tasks.fmt]
+description = "Format all code"
+dependencies = ["fmt-backend", "fmt-frontend"]
+
+[tasks.fmt-backend]
+description = "Format Rust code"
+command = "cargo"
+args = ["fmt"]
+
+[tasks.fmt-frontend]
+description = "Format frontend code (if prettier installed)"
+cwd = "./frontend"
+script = '''
+if command -v npx &> /dev/null && [ -f "node_modules/.bin/prettier" ]; then
+    npx prettier --write "src/**/*.{ts,tsx}"
+else
+    echo "Prettier not installed, skipping frontend formatting"
+fi
+'''
+
+[tasks.lint]
+description = "Lint all code"
+dependencies = ["lint-backend", "lint-frontend"]
+
+[tasks.lint-backend]
+description = "Lint Rust code with clippy"
+command = "cargo"
+args = ["clippy", "--", "-D", "warnings"]
+
+[tasks.lint-frontend]
+description = "Lint frontend code"
+cwd = "./frontend"
+command = "yarn"
+args = ["lint"]
+ignore_errors = true
+
+# =============================================================================
+# Docker
+# =============================================================================
+
+[tasks.docker-build]
+description = "Build Docker images"
+command = "docker"
+args = ["compose", "build"]
+
+[tasks.docker-up]
+description = "Start Docker containers"
+command = "docker"
+args = ["compose", "up", "-d"]
+
+[tasks.docker-down]
+description = "Stop Docker containers"
+command = "docker"
+args = ["compose", "down"]
+
+[tasks.docker-logs]
+description = "Show Docker container logs"
+command = "docker"
+args = ["compose", "logs", "-f"]
+
+[tasks.docker-restart]
+description = "Restart Docker containers"
+dependencies = ["docker-down", "docker-up"]
+
+[tasks.docker-clean]
+description = "Remove Docker containers and volumes"
+command = "docker"
+args = ["compose", "down", "-v", "--rmi", "local"]
+
+# =============================================================================
+# Database
+# =============================================================================
+
+[tasks.db-init]
+description = "Initialize database schema"
+script = '''
+cargo run --package app -- --init-db 2>/dev/null || echo "Database initialized via app startup"
+'''
+
+[tasks.db-reset]
+description = "Reset database (delete and recreate)"
+script = '''
+rm -f chatbot.db chatbot.db-shm chatbot.db-wal
+echo "Database files removed. Will be recreated on next startup."
+'''
+
+# =============================================================================
+# Clean
+# =============================================================================
+
+[tasks.clean]
+description = "Clean all build artifacts"
+dependencies = ["clean-backend", "clean-frontend"]
+
+[tasks.clean-backend]
+description = "Clean Rust build artifacts"
+command = "cargo"
+args = ["clean"]
+
+[tasks.clean-frontend]
+description = "Clean frontend build artifacts"
+cwd = "./frontend"
+script = '''
+rm -rf dist node_modules/.cache
+'''
+
+[tasks.clean-all]
+description = "Clean everything including node_modules"
+dependencies = ["clean-backend"]
+script = '''
+rm -rf frontend/dist frontend/node_modules
+rm -f chatbot.db chatbot.db-shm chatbot.db-wal
+'''
+
+# =============================================================================
+# Setup
+# =============================================================================
+
+[tasks.setup]
+description = "Setup development environment"
+dependencies = ["setup-backend", "setup-frontend"]
+
+[tasks.setup-backend]
+description = "Setup backend dependencies"
+command = "cargo"
+args = ["fetch"]
+
+[tasks.setup-frontend]
+description = "Setup frontend dependencies"
+cwd = "./frontend"
+command = "yarn"
+args = ["install"]
+
+# =============================================================================
+# Help
+# =============================================================================
+
+[tasks.help]
+description = "Show available tasks"
+script = '''
+echo "=== Development ==="
+echo "  dev            - Start development servers (backend + frontend)"
+echo "  dev-backend    - Start backend development server"
+echo "  dev-frontend   - Start frontend development server"
+echo ""
+echo "=== Build ==="
+echo "  build          - Build all (backend + frontend)"
+echo "  build-backend  - Build backend (release)"
+echo "  build-frontend - Build frontend for production"
+echo "  build-debug    - Build backend (debug)"
+echo ""
+echo "=== Test ==="
+echo "  test           - Run all tests"
+echo "  test-backend   - Run backend tests"
+echo "  test-watch     - Run tests in watch mode"
+echo ""
+echo "=== Code Quality ==="
+echo "  check          - Check code without building"
+echo "  fmt            - Format all code"
+echo "  lint           - Lint all code"
+echo ""
+echo "=== Docker ==="
+echo "  docker-build   - Build Docker images"
+echo "  docker-up      - Start Docker containers"
+echo "  docker-down    - Stop Docker containers"
+echo "  docker-logs    - Show Docker container logs"
+echo "  docker-restart - Restart Docker containers"
+echo "  docker-clean   - Remove Docker containers and volumes"
+echo ""
+echo "=== Database ==="
+echo "  db-reset       - Reset database (delete and recreate)"
+echo ""
+echo "=== Clean ==="
+echo "  clean          - Clean all build artifacts"
+echo "  clean-all      - Clean everything including node_modules"
+echo ""
+echo "=== Setup ==="
+echo "  setup          - Setup development environment"
+'''

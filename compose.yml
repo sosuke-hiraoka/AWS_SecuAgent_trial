@@ -1,0 +1,49 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: chatbot-backend
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:/app/data/chatbot.db
+      - SERVER_ADDR=0.0.0.0:8080
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - SYSTEM_PROMPT=${SYSTEM_PROMPT:-You are a helpful assistant.}
+      - RUST_LOG=app=info,infra=info
+    volumes:
+      - chatbot-data:/app/data
+    networks:
+      - chatbot-internal
+    expose:
+      - "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chatbot-frontend
+    ports:
+      - "18080:80"
+    networks:
+      - chatbot-internal
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  chatbot-internal:
+    driver: bridge
+
+volumes:
+  chatbot-data:

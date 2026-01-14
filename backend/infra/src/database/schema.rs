@@ -71,14 +71,10 @@ pub async fn initialize_schema(pool: &SqlitePool) -> Result<()> {
     .await?;
 
     // WALモードを有効化
-    sqlx::query("PRAGMA journal_mode=WAL")
-        .execute(pool)
-        .await?;
+    sqlx::query("PRAGMA journal_mode=WAL").execute(pool).await?;
 
     // 外部キー制約を有効化
-    sqlx::query("PRAGMA foreign_keys=ON")
-        .execute(pool)
-        .await?;
+    sqlx::query("PRAGMA foreign_keys=ON").execute(pool).await?;
 
     info!("Database schema initialized successfully");
     Ok(())

@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
-    Json,
 };
 use serde::Deserialize;
 use tracing::{error, info};
@@ -36,7 +36,10 @@ pub async fn send_message(
                 conversation_id,
                 message: MessageResponse::from(&message),
             };
-            (StatusCode::OK, Json(serde_json::to_value(response).unwrap()))
+            (
+                StatusCode::OK,
+                Json(serde_json::to_value(response).unwrap()),
+            )
         }
         Err(e) => {
             error!("Failed to send message: {}", e);
@@ -60,7 +63,10 @@ pub async fn get_conversation(
     match result {
         Ok(Some(conversation)) => {
             let response = ConversationResponse::from(&conversation);
-            (StatusCode::OK, Json(serde_json::to_value(response).unwrap()))
+            (
+                StatusCode::OK,
+                Json(serde_json::to_value(response).unwrap()),
+            )
         }
         Ok(None) => (
             StatusCode::NOT_FOUND,
@@ -88,7 +94,10 @@ pub async fn list_conversations(
 ) -> impl IntoResponse {
     info!("Listing conversations: screen_id={}", query.screen_id);
 
-    let result = state.chat_service.list_conversations(&query.screen_id).await;
+    let result = state
+        .chat_service
+        .list_conversations(&query.screen_id)
+        .await;
 
     match result {
         Ok(conversations) => {
@@ -98,7 +107,10 @@ pub async fn list_conversations(
                     .map(ConversationSummary::from)
                     .collect(),
             };
-            (StatusCode::OK, Json(serde_json::to_value(response).unwrap()))
+            (
+                StatusCode::OK,
+                Json(serde_json::to_value(response).unwrap()),
+            )
         }
         Err(e) => {
             error!("Failed to list conversations: {}", e);

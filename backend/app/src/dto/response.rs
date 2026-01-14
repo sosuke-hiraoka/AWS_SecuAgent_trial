@@ -44,7 +44,11 @@ impl From<&Conversation> for ConversationResponse {
         Self {
             id: conversation.id.clone(),
             screen_id: conversation.screen_id.clone(),
-            messages: conversation.messages.iter().map(MessageResponse::from).collect(),
+            messages: conversation
+                .messages
+                .iter()
+                .map(MessageResponse::from)
+                .collect(),
             created_at: conversation.created_at,
             updated_at: conversation.updated_at,
         }

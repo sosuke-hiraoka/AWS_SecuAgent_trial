@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
 use anyhow::Result;
+use dotenv::dotenv;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-use infra::{create_pool, initialize_schema, ChatServiceImpl, OpenAIClient, SqliteConversationRepository};
+use infra::{
+    ChatServiceImpl, OpenAIClient, SqliteConversationRepository, create_pool, initialize_schema,
+};
 
 mod dto;
 mod handlers;
@@ -17,6 +20,9 @@ use state::AppState;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // .envファイルから環境変数を読み込む
+    dotenv().ok();
+
     // ロギング初期化
     tracing_subscriber::registry()
         .with(
@@ -29,18 +35,16 @@ async fn main() -> Result<()> {
     tracing::info!("Starting chatbot API server...");
 
     // データベース設定
-    let database_url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "sqlite:./chatbot.db".to_string());
+    let database_url =
+        std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite:./chatbot.db".to_string());
     let pool = create_pool(&database_url).await?;
     initialize_schema(&pool).await?;
 
     // OpenAIクライアント設定
-    let model_id = std::env::var("OPENAI_MODEL")
-        .unwrap_or_else(|_| "gpt-4o-mini".to_string());
+    let model_id = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string());
     let system_prompt = std::env::var("SYSTEM_PROMPT")
         .unwrap_or_else(|_| "You are a helpful assistant.".to_string());
-    let openai_client = OpenAIClient::new(&model_id)
-        .with_system_prompt(&system_prompt);
+    let openai_client = OpenAIClient::new(&model_id).with_system_prompt(&system_prompt);
 
     // サービス構築
     let repository = Arc::new(SqliteConversationRepository::new(pool));
@@ -59,8 +63,7 @@ async fn main() -> Result<()> {
         .layer(TraceLayer::new_for_http());
 
     // サーバー起動
-    let addr = std::env::var("SERVER_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:8080".to_string());
+    let addr = std::env::var("SERVER_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("Server listening on {}", addr);
 

@@ -88,8 +88,14 @@ impl ConversationRepository for SqliteConversationRepository {
     }
 
     async fn save(&self, conversation: &Conversation) -> Result<()> {
-        let created_at = conversation.created_at.format("%Y-%m-%d %H:%M:%S").to_string();
-        let updated_at = conversation.updated_at.format("%Y-%m-%d %H:%M:%S").to_string();
+        let created_at = conversation
+            .created_at
+            .format("%Y-%m-%d %H:%M:%S")
+            .to_string();
+        let updated_at = conversation
+            .updated_at
+            .format("%Y-%m-%d %H:%M:%S")
+            .to_string();
 
         sqlx::query(
             r#"

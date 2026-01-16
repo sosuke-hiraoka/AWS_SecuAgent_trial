@@ -40,8 +40,14 @@ async fn main() -> Result<()> {
     let pool = create_pool(&database_url).await?;
     initialize_schema(&pool).await?;
 
-    // OpenAIクライアント設定
-    let model_id = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string());
+    // Azure OpenAIクライアント設定
+    // 必要な環境変数:
+    //   - AZURE_OPENAI_API_KEY: APIキー
+    //   - AZURE_OPENAI_BASE_URL: エンドポイントURL
+    //     例: https://{resource}.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview
+    //   - AZURE_OPENAI_MODEL: モデル名（デプロイメント名）
+    let model_id = std::env::var("AZURE_OPENAI_MODEL")
+        .expect("AZURE_OPENAI_MODEL environment variable is required");
     let system_prompt = std::env::var("SYSTEM_PROMPT")
         .unwrap_or_else(|_| "You are a helpful assistant.".to_string());
     let openai_client = OpenAIClient::new(&model_id).with_system_prompt(&system_prompt);

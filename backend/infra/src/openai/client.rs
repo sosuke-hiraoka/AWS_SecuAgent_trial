@@ -1,19 +1,34 @@
 use anyhow::Result;
-use openai_tools::chat::request::ChatCompletion;
 use openai_tools::common::message::Message as OpenAIMessage;
 use openai_tools::common::role::Role;
+use openai_tools::responses::request::Responses;
 use tracing::{debug, info};
 
 use domain::{Message, MessageRole};
 
-/// OpenAIクライアント
+/// Azure OpenAIクライアント
+///
+/// # 必要な環境変数
+///
+/// - `AZURE_OPENAI_API_KEY` - Azure OpenAI APIキー
+/// - `AZURE_OPENAI_BASE_URL` - エンドポイントURL
+/// - `AZURE_OPENAI_MODEL` - モデル名（例: gpt-4o, gpt-4o-mini）
+///
+/// # AZURE_OPENAI_BASE_URLの形式
+///
+/// Responses APIのエンドポイントを指定します．モデルはリクエストボディで指定されるため，
+/// URLにデプロイメント名は含めません．
+///
+/// ```text
+/// https://{resource}.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview
+/// ```
 pub struct OpenAIClient {
     model_id: String,
     system_prompt: Option<String>,
 }
 
 impl OpenAIClient {
-    /// 新しいOpenAIクライアントを作成
+    /// 新しいAzure OpenAIクライアントを作成
     pub fn new(model_id: &str) -> Self {
         Self {
             model_id: model_id.to_string(),
@@ -29,7 +44,7 @@ impl OpenAIClient {
 
     /// チャット応答を生成
     pub async fn chat(&self, messages: &[Message]) -> Result<String> {
-        info!("Generating chat response with model: {}", self.model_id);
+        info!("Generating chat response with Azure OpenAI model: {}", self.model_id);
         debug!("Input messages count: {}", messages.len());
 
         let mut chat_messages: Vec<OpenAIMessage> = Vec::new();
@@ -50,26 +65,28 @@ impl OpenAIClient {
             chat_messages.push(OpenAIMessage::from_string(role, &message.content));
         }
 
-        // ChatCompletionを実行
-        let mut chat = ChatCompletion::new();
-        let response = chat
+        // Azure OpenAI Responses APIを実行
+        let mut client = Responses::azure()?;
+        let response = client
             .model_id(&self.model_id)
             .messages(chat_messages)
-            .chat()
+            .complete()
             .await?;
 
         // 応答を抽出
-        let content = response
-            .choices
-            .first()
-            .and_then(|choice| choice.message.content.as_ref())
-            .and_then(|content| content.text.as_ref())
-            .cloned()
-            .unwrap_or_default();
+        let content = response.output_text().unwrap_or_default();
 
         info!("Chat response generated successfully");
         debug!("Response length: {} chars", content.len());
 
         Ok(content)
+    }
+}
+
+impl Default for OpenAIClient {
+    fn default() -> Self {
+        let model_id = std::env::var("AZURE_OPENAI_MODEL")
+            .expect("AZURE_OPENAI_MODEL environment variable is required");
+        Self::new(&model_id)
     }
 }
